@@ -56,6 +56,14 @@ Mac 版本未签名，需要配置以后才可以打开
 ## 自己编译
 <a href="./doc/Develop.md">请点击这里查看开发文档</a>
 
+## 命令行与 CI 传包
+
+支持通过 `./gradlew runCli --args='--help'` 使用命令行上传 APK。配置、预检查和 GitHub Actions 接入方式见 [CLI 文档](./doc/CLI.md)。
+
+执行 `./gradlew packageCli` 可生成包含运行依赖的 `build/libs/xiaozhuan-cli-1.2.0.jar`，在其他项目中通过 Java 17 的 `java -jar` 命令调用。
+
+`--apk-dir` 可指定单个 APK，或指定渠道包目录并按各渠道的 `fileNameIdentify` 自动匹配文件。
+
 ## 常见问题的解决
 
 <a href="./doc/TroubleShotting.md">点击这里查看常见问题</a>

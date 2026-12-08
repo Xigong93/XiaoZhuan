@@ -1,6 +1,5 @@
 package com.xigong.xiaozhuan
 
-import androidx.compose.ui.res.useResource
 import com.xigong.xiaozhuan.log.AppLogger
 import com.google.gson.Gson
 import com.google.gson.JsonObject
@@ -37,7 +36,9 @@ object BuildConfig {
 }
 
 private fun loadBuildConfig(): JsonObject {
-    return useResource("BuildConfig.json") {
+    return requireNotNull(BuildConfig::class.java.getResourceAsStream("/BuildConfig.json")) {
+        "Missing BuildConfig.json"
+    }.use {
         Gson().fromJson(it.reader(), JsonObject::class.java)
     }
 }

@@ -1,0 +1,17 @@
+{
+  "name": "示例应用",
+  "applicationId": "com.example.app",
+  "createTime": 0,
+  "enableChannel": false,
+  "extension": {},
+  "channels": [
+    {
+      "name": "华为",
+      "enable": true,
+      "params": [
+        { "name": "client_id", "value": "env:HUAWEI_CLIENT_ID" },
+        { "name": "client_secret", "value": "env:HUAWEI_CLIENT_SECRET" }
+      ]
+    }
+  ]
+}

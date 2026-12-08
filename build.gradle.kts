@@ -1,10 +1,12 @@
 import org.gradle.kotlin.dsl.support.zipTo
 import org.jetbrains.compose.desktop.application.dsl.TargetFormat
 import java.util.*
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
 
 plugins {
     kotlin("jvm")
     id("org.jetbrains.compose")
+    id("com.github.johnrengelman.shadow") version "8.1.1"
 }
 
 val appVersion = AppVersion(1, 2, 0)
@@ -26,16 +28,34 @@ repositories {
     maven("https://maven.pkg.jetbrains.space/public/p/compose/dev")
 }
 
+val cliLibraries by configurations.creating {
+    isCanBeConsumed = false
+    isCanBeResolved = false
+}
+configurations.implementation { extendsFrom(cliLibraries) }
+val cliRuntimeClasspath by configurations.creating {
+    isCanBeConsumed = false
+    extendsFrom(cliLibraries)
+    attributes {
+        attribute(Usage.USAGE_ATTRIBUTE, objects.named(Usage.JAVA_RUNTIME))
+        attribute(Category.CATEGORY_ATTRIBUTE, objects.named(Category.LIBRARY))
+        attribute(LibraryElements.LIBRARY_ELEMENTS_ATTRIBUTE, objects.named(LibraryElements.JAR))
+    }
+}
+
 dependencies {
+    cliLibraries(kotlin("stdlib"))
+    cliLibraries("com.squareup.okio:okio:3.7.0")
+    cliLibraries("com.squareup.okhttp3:okhttp:4.10.0")
+    cliLibraries("com.squareup.okhttp3:logging-interceptor:4.10.0")
+    cliLibraries("com.squareup.moshi:moshi-kotlin:1.12.0")
+    cliLibraries("com.squareup.retrofit2:retrofit:2.11.0")
+    cliLibraries("com.squareup.retrofit2:converter-moshi:2.11.0")
+    cliLibraries("org.json:json:20210307")
+    cliLibraries("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
+    cliLibraries("net.dongliu:apk-parser:2.6.10")
+
     implementation(compose.desktop.currentOs)
-    implementation("com.squareup.okio:okio:3.7.0")
-    implementation("com.squareup.okhttp3:okhttp:4.10.0")
-    implementation("com.squareup.okhttp3:logging-interceptor:4.10.0")
-    implementation("com.squareup.moshi:moshi-kotlin:1.12.0")
-    implementation("com.squareup.retrofit2:retrofit:2.11.0")
-    implementation("com.squareup.retrofit2:converter-moshi:2.11.0")
-    implementation("org.json:json:20210307")
-    implementation("org.jetbrains.kotlinx:kotlinx-coroutines-core:1.8.0")
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-swing:1.8.0")
     implementation("org.jetbrains.androidx.navigation:navigation-compose:2.8.0-alpha10")
     // Enables FileKit without Compose dependencies
@@ -44,16 +64,42 @@ dependencies {
     // Enables FileKit with Composable utilities
     implementation("io.github.vinceglb:filekit-compose:0.6.2")
 
-    implementation("net.dongliu:apk-parser:2.6.10")
+}
 
+tasks.register<JavaExec>("runCli") {
+    group = "application"
+    description = "Upload APKs to application markets without opening the desktop UI"
+    classpath = sourceSets["main"].runtimeClasspath
+    mainClass.set("com.xigong.xiaozhuan.cli.CliMainKt")
+    jvmArgs("-Djava.awt.headless=true")
 }
 
 // 小米应用市场
 dependencies {
-    implementation("com.google.code.gson:gson:2.8.6")
+    cliLibraries("com.google.code.gson:gson:2.8.6")
 //    implementation("net.sf.json-lib:json-lib:2.2.3")
-    implementation("commons-codec:commons-codec:1.4")
-    implementation("org.bouncycastle:bcprov-jdk15on:1.62")
+    cliLibraries("commons-codec:commons-codec:1.4")
+    cliLibraries("org.bouncycastle:bcprov-jdk15on:1.62")
+}
+
+tasks.register<ShadowJar>("packageCli") {
+    group = "distribution"
+    description = "Build a standalone CLI JAR with its runtime dependencies"
+    archiveFileName.set("xiaozhuan-cli-${appVersion.versionName}.jar")
+    destinationDirectory.set(layout.buildDirectory.dir("libs"))
+    configurations = listOf(cliRuntimeClasspath)
+    from(sourceSets["main"].output) {
+        exclude("Main*.class", "com/xigong/xiaozhuan/page/**", "com/xigong/xiaozhuan/widget/**")
+        exclude("com/xigong/xiaozhuan/style/**", "com/xigong/xiaozhuan/channel/TaskLauncher*.class")
+    }
+    manifest {
+        attributes("Main-Class" to "com.xigong.xiaozhuan.cli.CliMainKt", "Multi-Release" to "true")
+    }
+    mergeServiceFiles()
+    exclude("META-INF/*.SF", "META-INF/*.RSA", "META-INF/*.DSA", "META-INF/INDEX.LIST")
+    exclude("module-info.class", "META-INF/versions/**/module-info.class")
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
 }
 
 
@@ -74,8 +120,10 @@ compose.desktop {
             // 这么写，是因为在Mac上，如果存在AppImage类型会报错
             if (isWindows()) {
                 targetFormats(TargetFormat.AppImage)
-            } else {
+            } else if (System.getProperty("os.name").startsWith("Mac", ignoreCase = true)) {
                 targetFormats(TargetFormat.Dmg)
+            } else {
+                targetFormats(TargetFormat.Deb)
             }
             outputBaseDir.set(project.buildDir.resolve("packages"))
 //            includeAllModules = true
